@@ -103,3 +103,7 @@ func (s SecretFS) Exists(ctx context.Context, filepath string) (bool, error) {
 func (s SecretFS) SignedURL(_ context.Context, _ string, _ *blob.SignedURLOptions) (string, error) {
 	panic("unsupported")
 }
+
+func (s SecretFS) OpenBucket(_ context.Context, _ string) (*blob.Bucket, error) {
+	return nil, fmt.Errorf("OpenBucket is unsupported by SecretFS")
+}
