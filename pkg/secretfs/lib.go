@@ -104,6 +104,11 @@ func (s SecretFS) SignedURL(_ context.Context, _ string, _ *blob.SignedURLOption
 	panic("unsupported")
 }
 
-func (s SecretFS) OpenBucket(_ context.Context, _ string) (*blob.Bucket, error) {
-	return nil, fmt.Errorf("OpenBucket is unsupported by SecretFS")
+// OpenBucket returns a bucket backed by the .data of the Secret, creating the Secret if it does not exist.
+// A non-empty dir is applied as a key prefix, so it must produce valid Secret data keys.
+func (s SecretFS) OpenBucket(ctx context.Context, dir string) (*blob.Bucket, error) {
+	if err := s.ensureSecret(ctx); err != nil {
+		return nil, err
+	}
+	return newBucket(s, dir), nil
 }
