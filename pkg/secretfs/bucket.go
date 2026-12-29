@@ -58,7 +58,7 @@ func (b *secretBucket) lookup(ctx context.Context, key string) ([]byte, *core.Se
 	if err != nil {
 		return nil, nil, err
 	}
-	v, found := data[key]
+	v, found := data[encodeKey(key)]
 	if !found {
 		return nil, nil, fmt.Errorf("%w: %q in secret %s", errKeyNotFound, key, b.fs.key)
 	}
@@ -107,13 +107,18 @@ func (b *secretBucket) ListPaged(ctx context.Context, opts *driver.ListOptions) 
 		return nil, err
 	}
 
+	// Secret data keys are flat; recover the "/" separated names before filtering.
+	names := make(map[string][]byte, len(data))
 	keys := make([]string, 0, len(data))
-	for k := range data {
-		if strings.HasPrefix(k, opts.Prefix) {
-			keys = append(keys, k)
+	for k, v := range data {
+		name := decodeKey(k)
+		if strings.HasPrefix(name, opts.Prefix) {
+			names[name] = v
+			keys = append(keys, name)
 		}
 	}
 	sort.Strings(keys)
+	data = names
 
 	var page driver.ListPage
 	seenDirs := map[string]struct{}{}
@@ -220,6 +225,15 @@ func (w *secretWriter) Close() error {
 	}
 	return w.fs.WriteFile(w.ctx, w.key, w.buf.Bytes())
 }
+
+// Secret data keys can only contain alphanumerics, '-', '_' and '.', so "/" in
+// a file path (or bucket prefix) is stored as keySeparator. Names that already
+// contain keySeparator are therefore ambiguous and should be avoided.
+const keySeparator = ".."
+
+func encodeKey(name string) string { return strings.ReplaceAll(name, "/", keySeparator) }
+
+func decodeKey(key string) string { return strings.ReplaceAll(key, keySeparator, "/") }
 
 // ensureSecret creates the backing Secret, if it does not exist.
 func (s SecretFS) ensureSecret(ctx context.Context) error {

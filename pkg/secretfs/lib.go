@@ -55,7 +55,7 @@ func (s SecretFS) WriteFile(ctx context.Context, filepath string, data []byte) e
 		if in.Data == nil {
 			in.Data = map[string][]byte{}
 		}
-		in.Data[filepath] = data
+		in.Data[encodeKey(filepath)] = data
 		return in
 	})
 	return err
@@ -67,7 +67,7 @@ func (s SecretFS) ReadFile(ctx context.Context, filepath string) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	data, found := obj.Data[filepath]
+	data, found := obj.Data[encodeKey(filepath)]
 	if !found {
 		return nil, fmt.Errorf("mimssing %s in secret %s", filepath, s.key)
 	}
@@ -80,10 +80,10 @@ func (s SecretFS) DeleteFile(ctx context.Context, filepath string) error {
 	if err != nil {
 		return err
 	}
-	_, found := secret.Data[filepath]
+	_, found := secret.Data[encodeKey(filepath)]
 	if found {
 		mod := secret.DeepCopy()
-		delete(mod.Data, filepath)
+		delete(mod.Data, encodeKey(filepath))
 		patch := client.StrategicMergeFrom(&secret)
 		return s.kc.Patch(ctx, mod, patch)
 	}
@@ -96,7 +96,7 @@ func (s SecretFS) Exists(ctx context.Context, filepath string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, found := obj.Data[filepath]
+	_, found := obj.Data[encodeKey(filepath)]
 	return found, nil
 }
 
@@ -105,7 +105,7 @@ func (s SecretFS) SignedURL(_ context.Context, _ string, _ *blob.SignedURLOption
 }
 
 // OpenBucket returns a bucket backed by the .data of the Secret, creating the Secret if it does not exist.
-// A non-empty dir is applied as a key prefix, so it must produce valid Secret data keys.
+// A non-empty dir is applied as a key prefix; see encodeKey for how "/" is stored.
 func (s SecretFS) OpenBucket(ctx context.Context, dir string) (*blob.Bucket, error) {
 	if err := s.ensureSecret(ctx); err != nil {
 		return nil, err
